@@ -1,0 +1,743 @@
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>智能作业批改</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1E88E5',
+                        secondary: '#64B5F6',
+                        success: '#4CAF50',
+                        danger: '#F44336',
+                        warning: '#FFC107',
+                        info: '#2196F3',
+                        light: '#F5F5F5',
+                        dark: '#212121',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.5s ease-in-out',
+                        'pulse-slow': 'pulse 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .text-shadow-lg {
+                text-shadow: 0 4px 8px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.08);
+            }
+            .bg-blur {
+                backdrop-filter: blur(8px);
+            }
+            .camera-overlay {
+                background: linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.3) 100%);
+            }
+            .focus-frame {
+                border: 2px dashed rgba(255,255,255,0.7);
+                box-shadow: 0 0 0 2000px rgba(0,0,0,0.5);
+            }
+            .btn-3d {
+                box-shadow: 0 4px 0 0 theme('colors.primary.700');
+                transform: translateY(-2px);
+                transition: all 0.2s;
+            }
+            .btn-3d:active {
+                box-shadow: 0 2px 0 0 theme('colors.primary.700');
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen">
+    <!-- 应用容器 -->
+    <div id="app" class="max-w-md mx-auto bg-white min-h-screen relative overflow-hidden shadow-xl">
+        <!-- 启动界面 -->
+        <div id="splash-screen" class="absolute inset-0 bg-primary flex flex-col items-center justify-center z-50 animate-fade-in">
+            <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/607e132d54fe4514b2bb44b3a007faa8~tplv-a9rns2rl98-image.image?rcl=2026010516531362567E52033F546E0D65&amp;rk3s=8e244e95&amp;rrcfp=f06b921b&amp;x-expires=1770195233&amp;x-signature=dJx3nkVGbtFYaT%2FRmfblpR3pzOU%3D" alt="智能作业批改" class="w-32 h-32 mb-4">
+            <h1 class="text-3xl font-bold text-white text-shadow-lg">智能作业批改</h1>
+            <p class="text-white/80 mt-2">提高教学效率，减轻教师负担</p>
+            <div class="mt-8 w-48 h-1 bg-white/30 rounded-full overflow-hidden">
+                <div id="loading-bar" class="h-full bg-white rounded-full w-0 animate-pulse-slow"></div>
+            </div>
+        </div>
+
+        <!-- 主界面 -->
+        <div id="main-screen" class="hidden">
+            <!-- 顶部导航 -->
+            <header class="bg-primary text-white p-4 shadow-md">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-xl font-bold">智能作业批改</h1>
+                    <button id="settings-btn" class="p-2 rounded-full hover:bg-white/20 transition-colors">
+                        <i class="fa fa-cog"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 功能选择卡片 -->
+            <div class="p-4">
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6 animate-slide-up">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">开始批改</h2>
+                    <p class="text-gray-600 mb-6">请先输入正确答案，然后使用相机扫描学生作业</p>
+                    
+                    <button id="enter-answers-btn" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all btn-3d flex items-center justify-center">
+                        <i class="fa fa-pencil mr-2"></i>
+                        输入标准答案
+                    </button>
+                </div>
+
+                <!-- 最近批改记录 -->
+                <div class="bg-white rounded-xl shadow-md p-6 animate-slide-up" style="animation-delay: 0.1s;">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-gray-800">最近批改</h2>
+                        <button class="text-primary text-sm">查看全部</button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <!-- 最近批改记录项 -->
+                        <div class="flex items-center p-3 bg-gray-50 rounded-lg">
+                            <div class="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                                <i class="fa fa-file-text-o"></i>
+                            </div>
+                            <div class="ml-3 flex-1">
+                                <h3 class="font-medium text-gray-800">数学练习册第三章</h3>
+                                <p class="text-sm text-gray-500">15分钟前批改</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="font-bold text-primary">85%</span>
+                                <p class="text-xs text-gray-500">正确率</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center p-3 bg-gray-50 rounded-lg">
+                            <div class="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                                <i class="fa fa-file-text-o"></i>
+                            </div>
+                            <div class="ml-3 flex-1">
+                                <h3 class="font-medium text-gray-800">英语单词听写</h3>
+                                <p class="text-sm text-gray-500">昨天批改</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="font-bold text-primary">92%</span>
+                                <p class="text-xs text-gray-500">正确率</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 答案输入界面 -->
+        <div id="answer-input-screen" class="hidden">
+            <!-- 顶部导航 -->
+            <header class="bg-primary text-white p-4 shadow-md">
+                <div class="flex items-center">
+                    <button id="back-to-main-btn" class="p-2 rounded-full hover:bg-white/20 transition-colors mr-2">
+                        <i class="fa fa-arrow-left"></i>
+                    </button>
+                    <h1 class="text-xl font-bold">输入标准答案</h1>
+                </div>
+            </header>
+
+            <div class="p-4">
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                    <div class="mb-4">
+                        <label for="assignment-title" class="block text-gray-700 font-medium mb-2">作业标题</label>
+                        <input type="text" id="assignment-title" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="例如：数学练习册第三章">
+                    </div>
+
+                    <div class="mb-6">
+                        <!-- 修改：先输入题目个数 -->
+                        <div class="mb-4">
+                            <label for="question-count" class="block text-gray-700 font-medium mb-2">题目个数</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="number" id="question-count" min="1" max="50" value="5" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="请输入题目数量">
+                                <button id="generate-questions-btn" class="whitespace-nowrap bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                    生成题目
+                                </button>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-2">请输入1-50之间的数字，点击生成题目按钮自动创建答题表格</p>
+                        </div>
+                        
+                        <label class="block text-gray-700 font-medium mb-2">标准答案</label>
+                        <p class="text-sm text-gray-500 mb-2">请填写每道题的答案（题目序号自动生成）</p>
+                        
+                        <!-- 答案表格容器 -->
+                        <div id="answers-container" class="space-y-3 mb-4">
+                            <!-- 初始默认显示5行 -->
+                            <div class="answer-row flex items-center space-x-2">
+                                <div class="w-10 text-center text-gray-700 font-medium">1</div>
+                                <span class="text-gray-500">=</span>
+                                <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                            </div>
+                            <div class="answer-row flex items-center space-x-2">
+                                <div class="w-10 text-center text-gray-700 font-medium">2</div>
+                                <span class="text-gray-500">=</span>
+                                <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                            </div>
+                            <div class="answer-row flex items-center space-x-2">
+                                <div class="w-10 text-center text-gray-700 font-medium">3</div>
+                                <span class="text-gray-500">=</span>
+                                <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                            </div>
+                            <div class="answer-row flex items-center space-x-2">
+                                <div class="w-10 text-center text-gray-700 font-medium">4</div>
+                                <span class="text-gray-500">=</span>
+                                <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                            </div>
+                            <div class="answer-row flex items-center space-x-2">
+                                <div class="w-10 text-center text-gray-700 font-medium">5</div>
+                                <span class="text-gray-500">=</span>
+                                <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="start-grading-btn" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all btn-3d flex items-center justify-center">
+                        <i class="fa fa-camera mr-2"></i>
+                        开始批改
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 相机批改界面 -->
+        <div id="camera-screen" class="hidden h-screen bg-black relative">
+            <!-- 相机视频元素 -->
+            <video id="camera-video" class="absolute inset-0 w-full h-full object-cover"></video>
+            
+            <!-- 相机覆盖层 -->
+            <div class="camera-overlay absolute inset-0 flex flex-col items-center justify-between p-4">
+                <!-- 顶部控制栏 -->
+                <div class="w-full flex justify-between items-center">
+                    <button id="back-from-camera-btn" class="p-2 rounded-full bg-black/30 text-white hover:bg-black/50 transition-colors">
+                        <i class="fa fa-arrow-left"></i>
+                    </button>
+                    <h2 id="current-assignment" class="text-white font-medium text-shadow">数学练习册第三章</h2>
+                    <button id="camera-settings-btn" class="p-2 rounded-full bg-black/30 text-white hover:bg-black/50 transition-colors">
+                        <i class="fa fa-cog"></i>
+                    </button>
+                </div>
+                
+                <!-- 中央对焦框 -->
+                <div class="focus-frame w-4/5 h-4/5 rounded-lg flex items-center justify-center">
+                    <div class="w-full h-full flex items-center justify-center">
+                        <div class="w-16 h-16 border-4 border-white/50 rounded-full animate-pulse-slow"></div>
+                    </div>
+                </div>
+                
+                <!-- 底部控制栏 -->
+                <div class="w-full flex justify-center items-center space-x-8">
+                    <button id="toggle-camera-btn" class="p-3 rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors">
+                        <i class="fa fa-refresh"></i>
+                    </button>
+                    <button id="capture-btn" class="w-16 h-16 rounded-full bg-white flex items-center justify-center shadow-lg">
+                        <div class="w-12 h-12 rounded-full border-4 border-gray-300"></div>
+                    </button>
+                    <button id="gallery-btn" class="p-3 rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors">
+                        <i class="fa fa-image"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 识别结果覆盖层 -->
+            <div id="recognition-overlay" class="hidden absolute inset-0 pointer-events-none">
+                <!-- 这里将通过JavaScript动态添加识别结果标注 -->
+            </div>
+        </div>
+
+        <!-- 结果统计界面 -->
+        <div id="results-screen" class="hidden">
+            <!-- 顶部导航 -->
+            <header class="bg-primary text-white p-4 shadow-md">
+                <div class="flex items-center">
+                    <button id="back-to-camera-btn" class="p-2 rounded-full hover:bg-white/20 transition-colors mr-2">
+                        <i class="fa fa-arrow-left"></i>
+                    </button>
+                    <h1 class="text-xl font-bold">批改结果</h1>
+                </div>
+            </header>
+
+            <div class="p-4">
+                <!-- 总体统计卡片 -->
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6 text-center">
+                    <h2 id="result-assignment-title" class="text-xl font-bold text-gray-800 mb-4">数学练习册第三章</h2>
+                    
+                    <div class="flex justify-center mb-6">
+                        <div class="w-32 h-32 rounded-full bg-primary/10 flex items-center justify-center">
+                            <div>
+                                <span id="accuracy-percentage" class="text-3xl font-bold text-primary">85%</span>
+                                <p class="text-sm text-gray-500">正确率</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between text-center">
+                        <div class="flex-1">
+                            <span id="correct-count" class="text-xl font-bold text-success">17</span>
+                            <p class="text-sm text-gray-500">正确题数</p>
+                        </div>
+                        <div class="w-px bg-gray-200 mx-4"></div>
+                        <div class="flex-1">
+                            <span id="wrong-count" class="text-xl font-bold text-danger">3</span>
+                            <p class="text-sm text-gray-500">错误题数</p>
+                        </div>
+                        <div class="w-px bg-gray-200 mx-4"></div>
+                        <div class="flex-1">
+                            <span id="total-count" class="text-xl font-bold text-gray-700">20</span>
+                            <p class="text-sm text-gray-500">总题数</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 详细结果列表 -->
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">详细结果</h2>
+                    
+                    <div id="detailed-results" class="space-y-3">
+                        <!-- 结果项将通过JavaScript动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- 操作按钮 -->
+                <div class="flex space-x-4">
+                    <button id="save-results-btn" class="flex-1 bg-primary hover:bg-primary/90 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all btn-3d flex items-center justify-center">
+                        <i class="fa fa-save mr-2"></i>
+                        保存结果
+                    </button>
+                    <button id="share-results-btn" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg shadow-lg transition-all flex items-center justify-center">
+                        <i class="fa fa-share-alt mr-2"></i>
+                        分享
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentAnswers = [];
+        let currentAssignmentTitle = '';
+        let recognitionResults = [];
+        let cameraStream = null;
+        
+        // DOM元素
+        const app = document.getElementById('app');
+        const splashScreen = document.getElementById('splash-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const answerInputScreen = document.getElementById('answer-input-screen');
+        const cameraScreen = document.getElementById('camera-screen');
+        const resultsScreen = document.getElementById('results-screen');
+        
+        // 启动动画
+        window.addEventListener('DOMContentLoaded', () => {
+            const loadingBar = document.getElementById('loading-bar');
+            
+            // 模拟加载过程
+            let progress = 0;
+            const loadingInterval = setInterval(() => {
+                progress += 5;
+                loadingBar.style.width = `${progress}%`;
+                
+                if (progress >= 100) {
+                    clearInterval(loadingInterval);
+                    
+                    // 延迟后显示主界面
+                    setTimeout(() => {
+                        splashScreen.classList.add('hidden');
+                        mainScreen.classList.remove('hidden');
+                    }, 500);
+                }
+            }, 100);
+            
+            // 绑定生成题目按钮事件
+            document.getElementById('generate-questions-btn').addEventListener('click', generateQuestionRows);
+        });
+        
+        // 生成题目行函数（核心修改）
+        function generateQuestionRows() {
+            const countInput = document.getElementById('question-count');
+            const container = document.getElementById('answers-container');
+            const count = parseInt(countInput.value);
+            
+            // 验证输入
+            if (isNaN(count) || count < 1 || count > 50) {
+                alert('请输入1-50之间的有效数字');
+                countInput.value = 5;
+                return;
+            }
+            
+            // 清空容器
+            container.innerHTML = '';
+            
+            // 生成对应数量的输入行
+            for (let i = 1; i <= count; i++) {
+                const newRow = document.createElement('div');
+                newRow.className = 'answer-row flex items-center space-x-2';
+                newRow.innerHTML = `
+                    <div class="w-10 text-center text-gray-700 font-medium">${i}</div>
+                    <span class="text-gray-500">=</span>
+                    <input type="text" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="答案">
+                `;
+                container.appendChild(newRow);
+            }
+            
+            // 提示生成成功
+            alert(`已成功生成${count}道题目的答案输入框`);
+        }
+        
+        // 主界面按钮事件
+        document.getElementById('enter-answers-btn').addEventListener('click', () => {
+            mainScreen.classList.add('hidden');
+            answerInputScreen.classList.remove('hidden');
+        });
+        
+        // 返回主界面按钮事件
+        document.getElementById('back-to-main-btn').addEventListener('click', () => {
+            answerInputScreen.classList.add('hidden');
+            mainScreen.classList.remove('hidden');
+        });
+        
+        // 开始批改按钮事件（修改：适配新的输入结构）
+        document.getElementById('start-grading-btn').addEventListener('click', () => {
+            // 获取作业标题
+            currentAssignmentTitle = document.getElementById('assignment-title').value.trim() || '未命名作业';
+            document.getElementById('current-assignment').textContent = currentAssignmentTitle;
+            document.getElementById('result-assignment-title').textContent = currentAssignmentTitle;
+            
+            // 收集答案（修改：适配新的输入结构）
+            currentAnswers = [];
+            const answerRows = document.querySelectorAll('.answer-row');
+            
+            answerRows.forEach((row, index) => {
+                const answerInput = row.querySelector('input');
+                const answer = answerInput.value.trim();
+                
+                if (answer) {
+                    currentAnswers.push({
+                        question: `第${index + 1}题`, // 自动生成题目名称
+                        answer: answer
+                    });
+                }
+            });
+            
+            if (currentAnswers.length === 0) {
+                alert('请至少输入一道题的答案');
+                return;
+            }
+            
+            // 切换到相机界面
+            answerInputScreen.classList.add('hidden');
+            cameraScreen.classList.remove('hidden');
+            
+            // 启动相机
+            startCamera();
+        });
+        
+        // 返回按钮事件（从相机界面）
+        document.getElementById('back-from-camera-btn').addEventListener('click', () => {
+            stopCamera();
+            cameraScreen.classList.add('hidden');
+            answerInputScreen.classList.remove('hidden');
+        });
+        
+        // 返回按钮事件（从结果界面）
+        document.getElementById('back-to-camera-btn').addEventListener('click', () => {
+            resultsScreen.classList.add('hidden');
+            cameraScreen.classList.remove('hidden');
+            
+            // 清除之前的识别结果
+            recognitionResults = [];
+            document.getElementById('recognition-overlay').innerHTML = '';
+            document.getElementById('recognition-overlay').classList.add('hidden');
+        });
+        
+        // 启动相机函数
+        function startCamera() {
+            const video = document.getElementById('camera-video');
+            
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                    .then(stream => {
+                        cameraStream = stream;
+                        video.srcObject = stream;
+                        video.play();
+                    })
+                    .catch(err => {
+                        console.error('无法访问相机:', err);
+                        alert('无法访问相机，请确保已授予相机权限');
+                        
+                        // 如果无法访问相机，返回上一界面
+                        cameraScreen.classList.add('hidden');
+                        answerInputScreen.classList.remove('hidden');
+                    });
+            } else {
+                alert('您的浏览器不支持相机功能');
+                
+                // 如果浏览器不支持，返回上一界面
+                cameraScreen.classList.add('hidden');
+                answerInputScreen.classList.remove('hidden');
+            }
+        }
+        
+        // 停止相机函数
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+                cameraStream = null;
+                
+                const video = document.getElementById('camera-video');
+                video.srcObject = null;
+            }
+        }
+        
+        // 拍照按钮事件
+        document.getElementById('capture-btn').addEventListener('click', () => {
+            // 模拟识别过程
+            simulateRecognition();
+        });
+        
+        // 模拟识别过程
+        function simulateRecognition() {
+            // 显示识别中状态
+            const recognitionOverlay = document.getElementById('recognition-overlay');
+            recognitionOverlay.innerHTML = `
+                <div class="absolute inset-0 flex items-center justify-center bg-black/50">
+                    <div class="text-center">
+                        <div class="w-16 h-16 border-4 border-t-primary border-r-primary border-b-primary border-l-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                        <p class="text-white text-lg font-medium">正在识别答案...</p>
+                    </div>
+                </div>
+            `;
+            recognitionOverlay.classList.remove('hidden');
+            
+            // 模拟识别延迟
+            setTimeout(() => {
+                // 生成模拟结果
+                recognitionResults = [];
+                
+                currentAnswers.forEach((item, index) => {
+                    // 随机生成学生答案（80%正确率）
+                    const isCorrect = Math.random() < 0.8;
+                    const studentAnswer = isCorrect ? item.answer : generateWrongAnswer(item.answer);
+                    
+                    recognitionResults.push({
+                        question: item.question,
+                        correctAnswer: item.answer,
+                        studentAnswer: studentAnswer,
+                        isCorrect: isCorrect,
+                        // 随机位置（在相机画面中的相对位置）
+                        position: {
+                            x: 20 + Math.random() * 60, // 20% - 80%
+                            y: 20 + Math.random() * 60  // 20% - 80%
+                        }
+                    });
+                });
+                
+                // 更新识别结果覆盖层
+                updateRecognitionOverlay();
+                
+                // 延迟后显示结果统计界面
+                setTimeout(() => {
+                    showResultsScreen();
+                }, 1500);
+            }, 2000);
+        }
+        
+        // 生成错误答案（简单模拟）
+        function generateWrongAnswer(correctAnswer) {
+            // 如果是数字，生成一个接近的错误数字
+            if (!isNaN(correctAnswer)) {
+                const num = parseInt(correctAnswer);
+                const offset = Math.floor(Math.random() * 5) + 1; // 1-5的偏移
+                const direction = Math.random() < 0.5 ? -1 : 1;
+                return (num + offset * direction).toString();
+            }
+            
+            // 如果是文本，随机改变一个字符
+            if (correctAnswer.length > 1) {
+                const index = Math.floor(Math.random() * correctAnswer.length);
+                const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+                let wrongAnswer = correctAnswer.split('');
+                wrongAnswer[index] = chars.charAt(Math.floor(Math.random() * chars.length));
+                return wrongAnswer.join('');
+            }
+            
+            // 默认返回一个不同的值
+            return correctAnswer + 'x';
+        }
+        
+        // 更新识别结果覆盖层
+        function updateRecognitionOverlay() {
+            const recognitionOverlay = document.getElementById('recognition-overlay');
+            recognitionOverlay.innerHTML = '';
+            
+            recognitionResults.forEach(result => {
+                const marker = document.createElement('div');
+                marker.className = `absolute transform -translate-x-1/2 -translate-y-1/2 ${result.isCorrect ? 'text-success' : 'text-danger'}`;
+                marker.style.left = `${result.position.x}%`;
+                marker.style.top = `${result.position.y}%`;
+                marker.innerHTML = `<i class="fa fa-${result.isCorrect ? 'check' : 'times'}-circle text-3xl"></i>`;
+                
+                recognitionOverlay.appendChild(marker);
+            });
+        }
+        
+        // 显示结果统计界面
+        function showResultsScreen() {
+            // 计算统计数据
+            const correctCount = recognitionResults.filter(r => r.isCorrect).length;
+            const wrongCount = recognitionResults.length - correctCount;
+            const totalCount = recognitionResults.length;
+            const accuracy = Math.round((correctCount / totalCount) * 100);
+            
+            // 更新统计数据
+            document.getElementById('correct-count').textContent = correctCount;
+            document.getElementById('wrong-count').textContent = wrongCount;
+            document.getElementById('total-count').textContent = totalCount;
+            document.getElementById('accuracy-percentage').textContent = `${accuracy}%`;
+            
+            // 更新详细结果列表
+            const detailedResultsContainer = document.getElementById('detailed-results');
+            detailedResultsContainer.innerHTML = '';
+            
+            recognitionResults.forEach((result, index) => {
+                const resultItem = document.createElement('div');
+                resultItem.className = `p-3 rounded-lg ${result.isCorrect ? 'bg-success/5 border border-success/20' : 'bg-danger/5 border border-danger/20'}`;
+                
+                resultItem.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-medium text-gray-800">${index + 1}. ${result.question}</p>
+                            <div class="flex items-center mt-1">
+                                <span class="text-sm text-gray-500">正确答案: </span>
+                                <span class="text-sm font-medium text-success ml-1">${result.correctAnswer}</span>
+                            </div>
+                            ${!result.isCorrect ? `
+                                <div class="flex items-center mt-1">
+                                    <span class="text-sm text-gray-500">学生答案: </span>
+                                    <span class="text-sm font-medium text-danger ml-1">${result.studentAnswer}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div class="text-${result.isCorrect ? 'success' : 'danger'}">
+                            <i class="fa fa-${result.isCorrect ? 'check' : 'times'}-circle text-xl"></i>
+                        </div>
+                    </div>
+                `;
+                
+                detailedResultsContainer.appendChild(resultItem);
+            });
+            
+            // 切换到结果界面
+            cameraScreen.classList.add('hidden');
+            resultsScreen.classList.remove('hidden');
+        }
+        
+        // 保存结果按钮事件
+        document.getElementById('save-results-btn').addEventListener('click', () => {
+            // 模拟保存过程
+            const btn = document.getElementById('save-results-btn');
+            const originalText = btn.innerHTML;
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i> 保存中...';
+            
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fa fa-check mr-2"></i> 已保存';
+                
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                    
+                    // 返回主界面
+                    resultsScreen.classList.add('hidden');
+                    mainScreen.classList.remove('hidden');
+                }, 1000);
+            }, 1500);
+        });
+        
+        // 分享结果按钮事件
+        document.getElementById('share-results-btn').addEventListener('click', () => {
+            // 模拟分享功能
+            alert('分享功能已触发');
+        });
+        
+        // 切换相机按钮事件
+        document.getElementById('toggle-camera-btn').addEventListener('click', () => {
+            if (cameraStream) {
+                const tracks = cameraStream.getVideoTracks();
+                
+                if (tracks.length > 0) {
+                    const currentTrack = tracks[0];
+                    const facingMode = currentTrack.getSettings().facingMode;
+                    
+                    // 停止当前相机
+                    stopCamera();
+                    
+                    // 延迟后重新启动相机，切换前后摄像头
+                    setTimeout(() => {
+                        const newFacingMode = facingMode === 'environment' ? 'user' : 'environment';
+                        
+                        navigator.mediaDevices.getUserMedia({ 
+                            video: { facingMode: newFacingMode } 
+                        })
+                        .then(stream => {
+                            cameraStream = stream;
+                            const video = document.getElementById('camera-video');
+                            video.srcObject = stream;
+                            video.play();
+                        })
+                        .catch(err => {
+                            console.error('无法切换相机:', err);
+                            alert('无法切换相机');
+                        });
+                    }, 500);
+                }
+            }
+        });
+        
+        // 相册按钮事件
+        document.getElementById('gallery-btn').addEventListener('click', () => {
+            alert('相册功能已触发');
+        });
+        
+        // 设置按钮事件
+        document.getElementById('settings-btn').addEventListener('click', () => {
+            alert('设置功能已触发');
+        });
+        
+        // 相机设置按钮事件
+        document.getElementById('camera-settings-btn').addEventListener('click', () => {
+            alert('相机设置功能已触发');
+        });
+    </script>
+
+</body>
+</html>
